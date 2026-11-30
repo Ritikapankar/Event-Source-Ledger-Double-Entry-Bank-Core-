@@ -17,9 +17,9 @@ public class TransferController {
 
     @PostMapping
     public ResponseEntity<String> transferMoney(
-            @Valid @RequestBody TransferRequest request) {
+            @Valid @RequestBody TransferRequest request, @RequestHeader("Idempotency-Key") String idempotencyKey) {
 
-        transferService.transferMoney(request);
+        transferService.transferMoney(request, idempotencyKey);
 
         return ResponseEntity.ok("Money transferred successfully");
     }
