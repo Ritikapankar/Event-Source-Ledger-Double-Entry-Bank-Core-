@@ -12,7 +12,7 @@ public class GlobalExceptionHandler {
         OptimisticLockingFailureException ex) {
 
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body("Conflict occurred due to concurrent updates. Please retry the operation.");
+                .body("Account was modified by another transaction. Please retry the operation.");
 
 }
 }
