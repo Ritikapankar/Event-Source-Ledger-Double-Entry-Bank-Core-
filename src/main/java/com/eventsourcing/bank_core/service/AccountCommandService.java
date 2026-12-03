@@ -22,7 +22,9 @@ public class AccountCommandService {
     private final AccountRepository accountRepository;
     private final AccountEventService accountEventService;
     private final AccountMapper accountMapper;
+    private final AccountProjectionService accountProjectionService;
 
+    // Create Account
     @Transactional
     public AccountResponse createAccount(CreateAccountRequest request) {
 
@@ -43,9 +45,13 @@ public class AccountCommandService {
                 "Account created"
         );
 
+        // Synchronize Read Model
+        accountProjectionService.synchronizeAccount(savedAccount);
+
         return accountMapper.toResponse(savedAccount);
     }
 
+    // Deposit Money
     @Transactional
     public AccountResponse depositMoney(UUID accountId, BigDecimal amount) {
 
@@ -64,9 +70,13 @@ public class AccountCommandService {
                 "Money deposited into account"
         );
 
+        // Synchronize Read Model
+        accountProjectionService.synchronizeAccount(updatedAccount);
+
         return accountMapper.toResponse(updatedAccount);
     }
 
+    // Withdraw Money
     @Transactional
     public AccountResponse withdrawMoney(UUID accountId, BigDecimal amount) {
 
@@ -89,9 +99,13 @@ public class AccountCommandService {
                 "Money withdrawn from account"
         );
 
+        // Synchronize Read Model
+        accountProjectionService.synchronizeAccount(updatedAccount);
+
         return accountMapper.toResponse(updatedAccount);
     }
 
+    // Find Active Account
     private Account findActiveAccount(UUID accountId) {
 
         Account account = accountRepository.findById(accountId)
@@ -105,6 +119,7 @@ public class AccountCommandService {
         return account;
     }
 
+    // Validate Amount
     private void validateAmount(BigDecimal amount) {
 
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -113,6 +128,7 @@ public class AccountCommandService {
         }
     }
 
+    // Generate Account Number
     private String generateAccountNumber() {
 
         String accountNumber;

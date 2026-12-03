@@ -7,6 +7,7 @@ import com.eventsourcing.bank_core.entity.AccountStatus;
 import com.eventsourcing.bank_core.entity.IdempotencyRecord;
 import com.eventsourcing.bank_core.repository.AccountRepository;
 import com.eventsourcing.bank_core.repository.IdempotencyRecordRepository;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ public class TransferService {
     private final AccountRepository accountRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final LedgerService ledgerService;
+    private final AccountProjectionService accountProjectionService;
 
     @Transactional
     public void transferMoney(TransferRequest request, String idempotencyKey) {
@@ -94,9 +96,13 @@ public class TransferService {
                 "Transfer received from " + sender.getAccountNumber()
         );
 
-        // 7. Save idempotency key
+        // 7. Synchronize CQRS read models
+        accountProjectionService.synchronizeAccount(sender);
+        accountProjectionService.synchronizeAccount(receiver);
+
+        // 8. Save idempotency key
         idempotencyRecordRepository.save(
                 new IdempotencyRecord(idempotencyKey)
         );
     }
-} 
+}
