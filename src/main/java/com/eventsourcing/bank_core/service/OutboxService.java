@@ -1,17 +1,14 @@
 package com.eventsourcing.bank_core.service;
 
 import java.util.UUID;
-
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.stereotype.Service;
-import lombok.Builder;
 import com.eventsourcing.bank_core.entity.OutboxEvent;
 import com.eventsourcing.bank_core.entity.OutboxStatus;
 import com.eventsourcing.bank_core.repository.OutboxRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import lombok.RequiredArgsConstructor;
 
 @Service 

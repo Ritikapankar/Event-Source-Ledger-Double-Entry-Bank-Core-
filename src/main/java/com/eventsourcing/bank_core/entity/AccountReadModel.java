@@ -31,6 +31,9 @@ public class AccountReadModel {
     @Column(nullable = false, precision = 30, scale = 10)
     private BigDecimal balance;
 
+    @Column (name = "last_event_version")
+    private Long lastEventVersion;
+
     @Enumerated(EnumType.STRING)
     private AccountStatus status;
 
