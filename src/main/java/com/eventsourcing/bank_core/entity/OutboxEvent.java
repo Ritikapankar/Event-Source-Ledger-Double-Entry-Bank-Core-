@@ -2,50 +2,37 @@ package com.eventsourcing.bank_core.entity;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+
+import jakarta.persistence.*;
+import lombok.*;
 
 @Entity
 @Table(name = "outbox_event")
-@Getter 
-@Setter 
-@NoArgsConstructor 
-@AllArgsConstructor 
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
 public class OutboxEvent {
-       
 
-    @Id 
+    @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(nullable = false)
     private UUID aggregateId;
 
-    @Column (nullable = false)
+    @Column(nullable = false)
     private String aggregateType;
 
-    @Column (nullable = false)
+    @Column(nullable = false)
     private String eventType;
 
-    @Column (nullable = false, columnDefinition = "TEXT")
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String payload;
 
-
     @Enumerated(EnumType.STRING)
-    @Column (nullable = false)
+    @Column(nullable = false)
     private OutboxStatus status;
 
     private LocalDateTime createdAt;
@@ -54,17 +41,23 @@ public class OutboxEvent {
 
     private int retryCount;
 
+    @Column(name = "next_retry_at")
+    private LocalDateTime nextRetryAt;
+
     @PrePersist
     protected void prePersist() {
+
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }
-    
-     
-      if(status == null) {
+
+        if (status == null) {
             status = OutboxStatus.PENDING;
+        }
+
+        if (nextRetryAt == null &&
+                status == OutboxStatus.PENDING) {
+            nextRetryAt = LocalDateTime.now();
         }
     }
 }
-
-

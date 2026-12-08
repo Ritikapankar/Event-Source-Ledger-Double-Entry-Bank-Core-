@@ -2,7 +2,6 @@ package com.eventsourcing.bank_core.service;
 
 import com.eventsourcing.bank_core.dto.AccountEventPayload;
 import com.eventsourcing.bank_core.repository.ProcessedEventRepository;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -22,7 +22,6 @@ public class AccountCommandService {
     private final AccountRepository accountRepository;
     private final AccountEventService accountEventService;
     private final AccountMapper accountMapper;
-    private final AccountProjectionService accountProjectionService;
 
     // Create Account
     @Transactional
@@ -45,9 +44,6 @@ public class AccountCommandService {
                 "Account created"
         );
 
-        // Synchronize Read Model
-        accountProjectionService.synchronizeAccount(savedAccount);
-
         return accountMapper.toResponse(savedAccount);
     }
 
@@ -69,9 +65,6 @@ public class AccountCommandService {
                 amount,
                 "Money deposited into account"
         );
-
-        // Synchronize Read Model
-        accountProjectionService.synchronizeAccount(updatedAccount);
 
         return accountMapper.toResponse(updatedAccount);
     }
@@ -98,9 +91,6 @@ public class AccountCommandService {
                 amount,
                 "Money withdrawn from account"
         );
-
-        // Synchronize Read Model
-        accountProjectionService.synchronizeAccount(updatedAccount);
 
         return accountMapper.toResponse(updatedAccount);
     }

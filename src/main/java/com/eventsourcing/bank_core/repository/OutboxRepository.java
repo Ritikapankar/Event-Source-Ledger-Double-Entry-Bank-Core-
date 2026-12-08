@@ -1,5 +1,6 @@
 package com.eventsourcing.bank_core.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -9,7 +10,10 @@ import com.eventsourcing.bank_core.entity.OutboxEvent;
 import com.eventsourcing.bank_core.entity.OutboxStatus;
 
 public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
-    List<OutboxEvent> findTop100ByStatusOrderByCreatedAtAsc(OutboxStatus status);
-
+   List<OutboxEvent>
+findTop100ByStatusAndNextRetryAtLessThanEqualOrderByCreatedAtAsc(
+        OutboxStatus status,
+        LocalDateTime currentTime
+);
     
 } 
