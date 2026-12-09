@@ -46,7 +46,7 @@ public class EventProcessingService {
             );
             return;
         }
-
+       
         log.info(
             "Read model updated: accountId={}, version={}",
             event.accountId(),

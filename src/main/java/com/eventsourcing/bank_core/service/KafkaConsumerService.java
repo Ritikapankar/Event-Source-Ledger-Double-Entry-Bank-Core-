@@ -1,6 +1,7 @@
 package com.eventsourcing.bank_core.service;
 
 import com.eventsourcing.bank_core.dto.AccountEventPayload;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -23,29 +24,20 @@ public class KafkaConsumerService {
         groupId = "${spring.kafka.consumer.group-id}"
     )
     public void consumeEvent(
-            ConsumerRecord<String, String> record) {
+            ConsumerRecord<String, String> record)
+            throws JsonProcessingException {
 
-        try {
+        log.info(
+                "Received event: partition={}, offset={}",
+                record.partition(),
+                record.offset()
+        );
 
-            AccountEventPayload event = objectMapper.readValue(
+        AccountEventPayload event = objectMapper.readValue(
                 record.value(),
                 AccountEventPayload.class
-            );
+        );
 
-            eventProcessingService.processEvent(event);
-
-        } catch (Exception e) {
-
-            log.error(
-                "Event processing failed: partition={}, offset={}",
-                record.partition(),
-                record.offset(),
-                e
-            );
-
-            throw new IllegalStateException(
-                "Failed to process Kafka event", e
-            );
-        }
+        eventProcessingService.processEvent(event);
     }
 }
