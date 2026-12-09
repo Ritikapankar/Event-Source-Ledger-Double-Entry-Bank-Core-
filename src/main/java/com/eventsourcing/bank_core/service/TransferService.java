@@ -23,7 +23,6 @@ public class TransferService {
     private final AccountRepository accountRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final LedgerService ledgerService;
-    private final AccountProjectionService accountProjectionService;
 
     @Transactional
     public void transferMoney(TransferRequest request, String idempotencyKey) {
@@ -96,11 +95,7 @@ public class TransferService {
                 "Transfer received from " + sender.getAccountNumber()
         );
 
-        // 7. Synchronize CQRS read models
-        accountProjectionService.synchronizeAccount(sender);
-        accountProjectionService.synchronizeAccount(receiver);
-
-        // 8. Save idempotency key
+        // 7. Save idempotency key
         idempotencyRecordRepository.save(
                 new IdempotencyRecord(idempotencyKey)
         );
