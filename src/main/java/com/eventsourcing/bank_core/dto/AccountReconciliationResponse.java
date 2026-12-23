@@ -13,5 +13,6 @@ public class AccountReconciliationResponse {
     private UUID accountId;
     private BigDecimal actualBalance;
     private BigDecimal replayBalance;
+    private BigDecimal ledgerBalance;
     private boolean reconciled;
 }

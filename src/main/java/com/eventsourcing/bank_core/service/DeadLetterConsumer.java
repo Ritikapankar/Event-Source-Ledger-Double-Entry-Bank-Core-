@@ -1,6 +1,7 @@
 package com.eventsourcing.bank_core.service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
@@ -10,8 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.eventsourcing.bank_core.dto.AccountEventPayload;
-import com.eventsourcing.bank_core.entity.FailedEvent;
-import com.eventsourcing.bank_core.entity.FailedEventStatus;
 import com.eventsourcing.bank_core.repository.FailedEventRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,38 +25,31 @@ public class DeadLetterConsumer {
 
     private final FailedEventRepository failedEventRepository;
     private final ObjectMapper objectMapper;
+    private final FailedEventRecoveryTransactionService recoveryTransactions;
 
-    @Transactional
     @KafkaListener(
         topics = "account-events.DLT",
-        groupId = "bank-dlt-monitor"
+        groupId = "bank-dlt-import-v1",
+        containerFactory = "dltKafkaListenerContainerFactory",
+        autoStartup = "${bank.recovery.dlt-import.enabled:true}"
     )
+    @Transactional
     public void consumeDeadLetter(
             ConsumerRecord<String, String> record) {
 
-        boolean exists = failedEventRepository
-            .existsByTopicAndPartitionNumberAndKafkaOffset(
-                record.topic(),
-                record.partition(),
-                record.offset()
+        UUID failedEventId = headerUuid(record, RecoveryHeaders.FAILED_EVENT_ID);
+        UUID recoveryId = headerUuid(record, RecoveryHeaders.RECOVERY_ID);
+        if (failedEventId != null && failedEventRepository.existsById(failedEventId)) {
+            recoveryTransactions.markProcessingFailed(
+                failedEventId,
+                recoveryId,
+                extractErrorMessage(record)
             );
-
-        if (exists) {
-            log.info("Duplicate DLT record skipped");
             return;
         }
 
-        FailedEvent failedEvent = FailedEvent.builder()
-            .eventKey(record.key())
-            .topic(record.topic())
-            .partitionNumber(record.partition())
-            .kafkaOffset(record.offset())
-            .payload(record.value())
-            .errorMessage(extractErrorMessage(record))
-            .status(FailedEventStatus.FAILED)
-            .recoveryAttempts(0)
-            .build();
-
+        UUID accountId = null;
+        Long eventVersion = null;
         if (record.value() != null) {
             try {
                 AccountEventPayload event =
@@ -67,39 +59,63 @@ public class DeadLetterConsumer {
                     );
 
                 if (event != null) {
-                    failedEvent.setAccountId(event.accountId());
-                    failedEvent.setEventVersion(event.eventVersion());
+                    accountId = event.accountId();
+                    eventVersion = event.eventVersion();
                 }
-
             } catch (JsonProcessingException e) {
-
-                log.warn(
-                    "Malformed DLT event preserved for investigation"
-                );
+                log.warn("Malformed DLT event preserved for investigation");
             }
         }
 
-        failedEventRepository.save(failedEvent);
-
-        log.info(
-            "Failed event stored: partition={}, offset={}",
+        int imported = failedEventRepository.importDltRecordIfAbsent(
+            UUID.randomUUID(),
+            accountId,
+            eventVersion,
+            record.key(),
+            record.topic(),
             record.partition(),
-            record.offset()
+            record.offset(),
+            record.value(),
+            extractErrorMessage(record)
         );
+        if (imported == 0) {
+            log.info("Duplicate DLT record skipped");
+        } else {
+            log.info(
+                "Failed event imported: partition={}, offset={}",
+                record.partition(),
+                record.offset()
+            );
+        }
+    }
+
+    private UUID headerUuid(
+            ConsumerRecord<String, String> record,
+            String headerName) {
+        Header header = record.headers().lastHeader(headerName);
+        if (header == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(
+                new String(header.value(), StandardCharsets.UTF_8)
+            );
+        } catch (IllegalArgumentException exception) {
+            log.warn("Ignoring malformed recovery correlation header");
+            return null;
+        }
     }
 
     private String extractErrorMessage(
             ConsumerRecord<String, String> record) {
 
-        Header header = record.headers().lastHeader(
-            KafkaHeaders.DLT_EXCEPTION_FQCN
-        );
-
-        return header != null
-            ? new String(
-                header.value(),
-                StandardCharsets.UTF_8
-            )
-            : "Unknown processing failure";
+        Header header = record.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_FQCN);
+        if (header == null) {
+            return "Unknown processing failure";
+        }
+        String errorType = new String(header.value(), StandardCharsets.UTF_8);
+        return errorType.length() <= 500
+            ? errorType
+            : errorType.substring(0, 500);
     }
 }

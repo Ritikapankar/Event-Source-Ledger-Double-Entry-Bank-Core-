@@ -12,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -21,8 +23,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AccountService {
 
+    private static final BigDecimal MAX_TRANSACTION_AMOUNT =
+        new BigDecimal("99999999999999999.99");
+
     private final AccountRepository accountRepository;
     private final AccountEventService accountEventService;
+    private final LedgerService ledgerService;
 
     // Create Account
     @Transactional
@@ -75,17 +81,11 @@ public class AccountService {
     @Transactional
     public AccountResponse depositMoney(UUID accountId, BigDecimal amount) {
 
-        Account account = accountRepository.findById(accountId)
-                .orElseThrow(() ->
-                        new RuntimeException("Account not found: " + accountId));
+        Account account = findActiveAccountForUpdate(accountId);
 
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Amount must be greater than zero");
-        }
+        validateAmount(amount);
 
-        if (account.getStatus() != AccountStatus.ACTIVE) {
-            throw new RuntimeException("Account is not active");
-        }
+        ledgerService.recordDeposit(account, amount);
 
         BigDecimal currentBalance = account.getBalance() == null
                 ? BigDecimal.ZERO
@@ -108,26 +108,22 @@ public class AccountService {
     @Transactional
     public AccountResponse withdrawMoney(UUID accountId, BigDecimal amount) {
 
-        Account account = accountRepository.findById(accountId)
-                .orElseThrow(() ->
-                        new RuntimeException("Account not found: " + accountId));
+        Account account = findActiveAccountForUpdate(accountId);
 
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Amount must be greater than zero");
-        }
-
-        if (account.getStatus() != AccountStatus.ACTIVE) {
-            throw new RuntimeException("Account is not active");
-        }
+        validateAmount(amount);
 
         BigDecimal currentBalance = account.getBalance() == null
                 ? BigDecimal.ZERO
                 : account.getBalance();
 
         if (currentBalance.compareTo(amount) < 0) {
-            throw new RuntimeException("Insufficient balance");
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Insufficient balance"
+            );
         }
 
+        ledgerService.recordWithdrawal(account, amount);
         account.setBalance(currentBalance.subtract(amount));
 
         Account updatedAccount = accountRepository.save(account);
@@ -155,6 +151,32 @@ public class AccountService {
         } while (accountRepository.existsByAccountNumber(accountNumber));
 
         return accountNumber;
+    }
+
+    private Account findActiveAccountForUpdate(UUID accountId) {
+        Account account = accountRepository.findByIdForUpdate(accountId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Account not found"
+            ));
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Account is not active"
+            );
+        }
+        return account;
+    }
+
+    private void validateAmount(BigDecimal amount) {
+        if (amount == null
+                || amount.compareTo(BigDecimal.ZERO) <= 0
+                || amount.scale() > 2
+                || amount.compareTo(MAX_TRANSACTION_AMOUNT) > 0) {
+            throw new IllegalArgumentException(
+                "Amount must be positive with at most two decimal places"
+            );
+        }
     }
 
     // Entity to DTO Mapping

@@ -11,6 +11,8 @@ import com.eventsourcing.bank_core.mapper.AccountMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -19,9 +21,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AccountCommandService {
 
+    private static final BigDecimal MAX_TRANSACTION_AMOUNT =
+        new BigDecimal("99999999999999999.99");
+
     private final AccountRepository accountRepository;
     private final AccountEventService accountEventService;
     private final AccountMapper accountMapper;
+    private final LedgerService ledgerService;
 
     // Create Account
     @Transactional
@@ -51,10 +57,11 @@ public class AccountCommandService {
     @Transactional
     public AccountResponse depositMoney(UUID accountId, BigDecimal amount) {
 
-        Account account = findActiveAccount(accountId);
+        Account account = findActiveAccountForUpdate(accountId);
 
         validateAmount(amount);
 
+        ledgerService.recordDeposit(account, amount);
         account.setBalance(account.getBalance().add(amount));
 
         Account updatedAccount = accountRepository.save(account);
@@ -73,14 +80,18 @@ public class AccountCommandService {
     @Transactional
     public AccountResponse withdrawMoney(UUID accountId, BigDecimal amount) {
 
-        Account account = findActiveAccount(accountId);
+        Account account = findActiveAccountForUpdate(accountId);
 
         validateAmount(amount);
 
         if (account.getBalance().compareTo(amount) < 0) {
-            throw new RuntimeException("Insufficient balance");
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Insufficient balance"
+            );
         }
 
+        ledgerService.recordWithdrawal(account, amount);
         account.setBalance(account.getBalance().subtract(amount));
 
         Account updatedAccount = accountRepository.save(account);
@@ -95,26 +106,30 @@ public class AccountCommandService {
         return accountMapper.toResponse(updatedAccount);
     }
 
-    // Find Active Account
-    private Account findActiveAccount(UUID accountId) {
-
-        Account account = accountRepository.findById(accountId)
-                .orElseThrow(() ->
-                        new RuntimeException("Account not found: " + accountId));
-
+    private Account findActiveAccountForUpdate(UUID accountId) {
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Account not found"
+                ));
         if (account.getStatus() != AccountStatus.ACTIVE) {
-            throw new RuntimeException("Account is not active");
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Account is not active"
+            );
         }
-
         return account;
     }
 
     // Validate Amount
     private void validateAmount(BigDecimal amount) {
 
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+        if (amount == null
+                || amount.compareTo(BigDecimal.ZERO) <= 0
+                || amount.scale() > 2
+                || amount.compareTo(MAX_TRANSACTION_AMOUNT) > 0) {
             throw new IllegalArgumentException(
-                    "Amount must be greater than zero");
+                    "Amount must be positive with at most two decimal places");
         }
     }
 

@@ -53,6 +53,13 @@ public class FailedEvent {
 
     private int recoveryAttempts;
 
+    private LocalDateTime recoveryStartedAt;
+
+    private UUID recoveryId;
+
+    @Column(columnDefinition = "TEXT")
+    private String lastRecoveryError;
+
     private LocalDateTime failedAt;
 
     private LocalDateTime recoveredAt;

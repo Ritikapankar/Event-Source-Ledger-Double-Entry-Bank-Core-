@@ -7,6 +7,7 @@ import com.eventsourcing.bank_core.entity.Account;
 import com.eventsourcing.bank_core.entity.AccountEvent;
 import com.eventsourcing.bank_core.repository.AccountEventRepository;
 import com.eventsourcing.bank_core.repository.AccountRepository;
+import com.eventsourcing.bank_core.repository.LedgerTransactionRepository;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ public class AccountEventService {
     private final AccountEventRepository accountEventRepository;
     private final AccountRepository accountRepository;
     private final OutboxService outboxService;
+    private final LedgerTransactionRepository ledgerTransactionRepository;
 
     // Replay balance from events
     @Transactional(readOnly = true)
@@ -111,13 +113,18 @@ public class AccountEventService {
 
         BigDecimal replayBalance = replayBalance(accountId);
 
+        BigDecimal ledgerBalance =
+                ledgerTransactionRepository.getCustomerDepositBalance(accountId);
+
         boolean reconciled =
-                actualBalance.compareTo(replayBalance) == 0;
+                actualBalance.compareTo(replayBalance) == 0
+                && actualBalance.compareTo(ledgerBalance) == 0;
 
         return new AccountReconciliationResponse(
                 accountId,
                 actualBalance,
                 replayBalance,
+                ledgerBalance,
                 reconciled
         );
     }

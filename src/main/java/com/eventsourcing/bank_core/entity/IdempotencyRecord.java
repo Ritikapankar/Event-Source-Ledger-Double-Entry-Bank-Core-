@@ -26,11 +26,15 @@ public class IdempotencyRecord {
     @Column(nullable = false, unique = true)
     private String idempotencyKey;
 
+    @Column(name = "request_hash", length = 64)
+    private String requestHash;
+
     @Column (nullable = false)
     private LocalDateTime createdAt;
     
-    public IdempotencyRecord(String idempotencyKey) {
+    public IdempotencyRecord(String idempotencyKey, String requestHash) {
         this.idempotencyKey = idempotencyKey;
+        this.requestHash = requestHash;
         this.createdAt = LocalDateTime.now();
     }
 }
