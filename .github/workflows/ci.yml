@@ -38,11 +38,12 @@ jobs:
           --health-timeout=5s
           --health-retries=5
 
-    env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/bankdb
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ci_password
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+  env:
+  SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/bankdb
+  SPRING_DATASOURCE_USERNAME: postgres
+  SPRING_DATASOURCE_PASSWORD: ci_password
+  SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
 
     steps:
       - name: Checkout Source Code
